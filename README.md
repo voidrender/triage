@@ -119,3 +119,7 @@ Each issue body ends with a hidden `<!-- discord-thread:<id> -->` comment. Befor
 - Posts made while the bot is offline are not filed when it comes back.
 - Later replies and edits in the thread are not copied to the issue, and closing the issue doesn't change anything in Discord.
 - Posts by bots are ignored.
+
+## License
+
+[MIT](LICENSE)
