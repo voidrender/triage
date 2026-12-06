@@ -86,6 +86,16 @@ For development, `pnpm dev` runs the bot from source and restarts it when files 
 
 ## Docker
 
+CI publishes an image for `linux/amd64` and `linux/arm64` to `ghcr.io/voidrender/triage` after the checks pass. It gets these tags:
+
+| Tag | Published for |
+|---|---|
+| `main` | The latest commit on `main` |
+| `sha-<commit>` | Every commit on `main` and every release tag |
+| `1.2.3`, `1.2`, `latest` | A release tag such as `v1.2.3` |
+
+Deploy a `sha-` or version tag so you know exactly what is running. To build the image yourself:
+
 ```sh
 docker build -t triage .
 docker run -e DISCORD_TOKEN=... -e GITHUB_TOKEN=... -e TRIAGE_CONFIG_JSON="$(cat config.json)" triage
@@ -101,7 +111,7 @@ docker run -v "$PWD/config.json:/config.json:ro" -e TRIAGE_CONFIG=/config.json -
 
 The bot holds an open connection to Discord and accepts no incoming traffic, so it runs as an ECS service on Fargate with no load balancer and no open ports.
 
-1. Push the image to ECR.
+1. Use the published image, or push your own build to ECR. If the GHCR package is private, ECS needs a GitHub token with the `read:packages` scope, stored in Secrets Manager and set as the container's repository credentials.
 2. Store `DISCORD_TOKEN` and `GITHUB_TOKEN` in Secrets Manager, and the config JSON in an SSM Parameter Store parameter.
 3. In the task definition, list all three under the container's `secrets`, with `TRIAGE_CONFIG_JSON` as the name for the parameter. The task execution role needs permission to read them.
 4. Create the service with `desiredCount: 1`, `minimumHealthyPercent: 0`, and `maximumPercent: 100`.
