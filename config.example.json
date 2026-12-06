@@ -1,0 +1,16 @@
+{
+  "guildId": "123456789012345678",
+  "forums": [
+    {
+      "channelId": "123456789012345678",
+      "repo": "owner/name",
+      "labels": ["bug", "from-discord"],
+      "tagLabels": { "Desktop": "platform:desktop" },
+      "reply": {
+        "enabled": true,
+        "message": "Thanks {user}! This is tracked as {issueUrl}."
+      }
+    }
+  ],
+  "relatedIssues": { "limit": 5 }
+}
