@@ -1,4 +1,4 @@
-import { loadConfig } from "./config.js";
+import { resolveConfig } from "./config.js";
 import { startBot } from "./discord.js";
 
 const discordToken = process.env.DISCORD_TOKEN;
@@ -8,7 +8,7 @@ if (!discordToken || !githubToken) {
   process.exit(1);
 }
 
-const config = await loadConfig(process.env.TRIAGE_CONFIG ?? "./config.json");
+const config = await resolveConfig(process.env);
 const client = await startBot(config, { discordToken, githubToken });
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {

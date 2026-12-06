@@ -31,8 +31,9 @@ Secrets come from environment variables:
 | `DISCORD_TOKEN` | Bot token |
 | `GITHUB_TOKEN` | GitHub token |
 | `TRIAGE_CONFIG` | Path to the config file. Defaults to `./config.json` |
+| `TRIAGE_CONFIG_JSON` | The config JSON itself. When set, the bot uses it and ignores `TRIAGE_CONFIG` |
 
-Everything else lives in the config file. Copy `config.example.json` to `config.json` and fill it in:
+Everything else lives in the config. Locally, copy `config.example.json` to `config.json` and fill it in. On a host that injects settings as environment variables, put the same JSON in `TRIAGE_CONFIG_JSON` instead:
 
 ```json
 {
