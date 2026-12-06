@@ -52,3 +52,23 @@ export async function loadConfig(path: string): Promise<Config> {
   const text = await readFile(path, "utf8");
   return parseConfig(JSON.parse(text));
 }
+
+/**
+ * Loads config from the environment. `TRIAGE_CONFIG_JSON` holds the JSON
+ * itself and wins when set, which suits hosts that inject config as an
+ * environment variable. Otherwise the file at `TRIAGE_CONFIG` is read,
+ * defaulting to `./config.json`.
+ */
+export async function resolveConfig(env: NodeJS.ProcessEnv): Promise<Config> {
+  const inline = env.TRIAGE_CONFIG_JSON;
+  if (inline) {
+    let raw: unknown;
+    try {
+      raw = JSON.parse(inline);
+    } catch (error) {
+      throw new Error("TRIAGE_CONFIG_JSON is not valid JSON", { cause: error });
+    }
+    return parseConfig(raw);
+  }
+  return loadConfig(env.TRIAGE_CONFIG ?? "./config.json");
+}
