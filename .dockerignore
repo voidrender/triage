@@ -1,0 +1,10 @@
+.git
+.github
+.superpowers
+node_modules
+dist
+docs
+test
+config.json
+.env
+*.md

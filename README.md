@@ -84,6 +84,32 @@ DISCORD_TOKEN=... GITHUB_TOKEN=... pnpm start
 
 For development, `pnpm dev` runs the bot from source and restarts it when files change. `pnpm test`, `pnpm typecheck`, and `pnpm lint` run the checks.
 
+## Docker
+
+```sh
+docker build -t triage .
+docker run -e DISCORD_TOKEN=... -e GITHUB_TOKEN=... -e TRIAGE_CONFIG_JSON="$(cat config.json)" triage
+```
+
+The image doesn't include `config.json`, so the same image works in every environment. To use a file instead of the variable, mount it and point `TRIAGE_CONFIG` at it:
+
+```sh
+docker run -v "$PWD/config.json:/config.json:ro" -e TRIAGE_CONFIG=/config.json -e DISCORD_TOKEN=... -e GITHUB_TOKEN=... triage
+```
+
+## Deploying to AWS ECS
+
+The bot holds an open connection to Discord and accepts no incoming traffic, so it runs as an ECS service on Fargate with no load balancer and no open ports.
+
+1. Push the image to ECR.
+2. Store `DISCORD_TOKEN` and `GITHUB_TOKEN` in Secrets Manager, and the config JSON in an SSM Parameter Store parameter.
+3. In the task definition, list all three under the container's `secrets`, with `TRIAGE_CONFIG_JSON` as the name for the parameter. The task execution role needs permission to read them.
+4. Create the service with `desiredCount: 1`, `minimumHealthyPercent: 0`, and `maximumPercent: 100`.
+
+Run exactly one task. Every running copy receives every new post, and the copies don't share their record of handled threads, so two tasks can file the same post twice. The deployment settings above stop the old task before starting the new one. A post made during those few seconds isn't filed.
+
+To change the config, edit the SSM parameter and force a new deployment of the service. The bot reads its config only at startup.
+
 ## How duplicates are avoided
 
 Each issue body ends with a hidden `<!-- discord-thread:<id> -->` comment. Before filing, the bot searches the repo for that comment and skips the post if it finds one. GitHub search can take a minute to index a new issue, so the bot also remembers every thread it has handled since it started.
