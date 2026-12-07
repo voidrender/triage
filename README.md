@@ -1,6 +1,6 @@
 # triage
 
-A Discord bot that turns forum posts into GitHub issues. Each new post in a watched forum channel becomes one issue. The issue holds the post's title, text, author, attachments, and a link back to the thread.
+A Discord bot that turns forum posts into GitHub issues. Each new post in a watched forum or media channel becomes one issue. The issue holds the post's title, text, author, attachments, and a link back to the thread.
 
 The bot never merges reports. Before filing, it searches the repo for open issues with similar titles and lists them under "Possibly related" so whoever triages can close duplicates. It can also reply in the thread to tell the reporter where their report went.
 
@@ -15,8 +15,14 @@ The bot never merges reports. Before filing, it searches the repo for open issue
 
 1. Create an application in the [Discord developer portal](https://discord.com/developers/applications) and add a bot. Copy its token.
 2. On the **Bot** page, turn on **Message Content Intent**. Without it the bot can read thread titles but not post text.
-3. Invite the bot to your server with the `bot` scope. In each watched forum it needs **View Channel**, **Read Message History**, and **Send Messages in Threads**. It only needs the last one if replies are on.
-4. Turn on Developer Mode in Discord (User Settings, Advanced) so you can right-click the server and each forum channel and copy their IDs.
+3. Invite the bot to your server by opening this URL with your application ID (on the **General Information** page) filled in:
+   ```
+   https://discord.com/oauth2/authorize?client_id=YOUR_APPLICATION_ID&scope=bot&permissions=274877973504
+   ```
+   The permissions are **View Channel**, **Read Message History**, and **Send Messages in Threads**. The bot only needs the last one if replies are on. The invite also gives the bot a role named after it, which you can add to private channels.
+4. Turn on Developer Mode in Discord (User Settings, Advanced) so you can right-click the server and each watched channel and copy their IDs.
+
+If the bot shows up under Server Settings > Integrations but not under Members, it was added without the `bot` scope. That can happen with the default install link on the developer portal's **Installation** page. Invite it again with the URL above. If the invite fails, turn off **Requires OAuth2 Code Grant** on the **Bot** page.
 
 ## GitHub setup
 
@@ -24,7 +30,7 @@ The bot can sign in to GitHub as a GitHub App or with a personal access token. W
 
 **GitHub App**
 
-1. Create an app under your account or organization (Settings > Developer settings > GitHub Apps). It needs **Issues: Read and write** under repository permissions. Turn off **Webhook**, because the bot doesn't use it.
+1. Create an app under your account or organization (Settings > Developer settings > GitHub Apps). It needs **Issues: Read and write** under repository permissions. Turn off **Webhook**, because the bot doesn't use it. To file into an organization's repos from an app on your personal account, set **Where can this GitHub App be installed?** to **Any account**.
 2. Note the **App ID** on the app's page, then generate a private key. GitHub downloads it as a `.pem` file.
 3. Install the app on each repo the bot files to.
 4. Set `GITHUB_APP_ID` and `GITHUB_APP_PRIVATE_KEY`.
@@ -49,6 +55,7 @@ Secrets come from environment variables:
 | `GITHUB_TOKEN` | A GitHub token. Ignored when the app variables are set |
 | `TRIAGE_CONFIG` | Path to the config file. Defaults to `./config.json` |
 | `TRIAGE_CONFIG_JSON` | The config JSON itself. When set, the bot uses it and ignores `TRIAGE_CONFIG` |
+| `DEBUG` | When set, startup errors print with their full stack and cause instead of one line |
 
 Everything else lives in the config. Locally, copy `config.example.json` to `config.json` and fill it in. On a host that injects settings as environment variables, put the same JSON in `TRIAGE_CONFIG_JSON` instead:
 
@@ -74,10 +81,10 @@ Everything else lives in the config. Locally, copy `config.example.json` to `con
 | Field | Default | Meaning |
 |---|---|---|
 | `guildId` | | The server to watch |
-| `forums[].channelId` | | A forum channel to watch |
+| `forums[].channelId` | | A forum or media channel to watch |
 | `forums[].repo` | | Where its issues go, as `owner/name` |
 | `forums[].labels` | `[]` | Labels added to every issue from this forum |
-| `forums[].tagLabels` | `{}` | Maps forum tag names to GitHub labels |
+| `forums[].tagLabels` | `{}` | Maps the channel's tag names to GitHub labels |
 | `forums[].reply.enabled` | `false` | Whether to reply in the thread |
 | `forums[].reply.message` | | The reply text. Required when replies are on |
 | `relatedIssues.limit` | `5` | How many related issues to list. `0` turns the search off |
@@ -105,7 +112,11 @@ With a GitHub App, pass the key file's contents:
 DISCORD_TOKEN=... GITHUB_APP_ID=... GITHUB_APP_PRIVATE_KEY="$(cat app.pem)" pnpm start
 ```
 
-For development, `pnpm dev` runs the bot from source and restarts it when files change. `pnpm test`, `pnpm typecheck`, and `pnpm lint` run the checks.
+To keep the secrets in a git-ignored `.env` file instead, run `node --env-file=.env dist/index.js`. Variables already set in your shell take precedence over the file.
+
+For development, `pnpm dev` runs the bot from source and restarts it when files change. It doesn't read `.env`. `pnpm test`, `pnpm typecheck`, and `pnpm lint` run the checks.
+
+Don't run a local copy with the same Discord token as a deployed one. Both would file every post.
 
 ## Docker
 
@@ -142,6 +153,16 @@ The bot holds an open connection to Discord and accepts no incoming traffic, so 
 Run exactly one task. Every running copy receives every new post, and the copies don't share their record of handled threads, so two tasks can file the same post twice. The deployment settings above stop the old task before starting the new one. A post made during those few seconds isn't filed.
 
 To change the config, edit the SSM parameter and force a new deployment of the service. The bot reads its config only at startup.
+
+## How report text is handled
+
+Report text goes into the issue as Markdown, with a few changes so it can't cause side effects on GitHub:
+
+- `@name` gets a zero-width space after the `@`, so nobody on GitHub is notified.
+- `#123` gets the same treatment, so the report doesn't cross-reference whatever issue has that number.
+- `<!--` is escaped, and an unclosed code fence is closed at the end of the report, so the text can't hide the sections after it.
+- Code spans and fenced blocks are left as written.
+- Reports too long for GitHub's 65,536 character limit are cut short with a note pointing to the thread.
 
 ## How duplicates are avoided
 
