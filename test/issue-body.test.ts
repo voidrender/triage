@@ -103,6 +103,21 @@ describe("buildIssueBody", () => {
     expect(body).toContain("```\n@decorator");
   });
 
+  it("breaks #123 references so GitHub doesn't link other issues", () => {
+    const body = buildIssueBody(
+      { ...report, body: "Same as #12 (see #3). Color &#35; and `#7` stay." },
+      [],
+    );
+    expect(body).toContain("Same as #​12 (see #​3)");
+    expect(body).toContain("&#35;");
+    expect(body).toContain("`#7`");
+  });
+
+  it("keeps the related issue links working", () => {
+    const body = buildIssueBody(report, [{ number: 4, title: "Like #9", url: "u" }]);
+    expect(body).toContain("- #4 Like #​9");
+  });
+
   it("truncates oversized reports to fit GitHub's limit", () => {
     const body = buildIssueBody({ ...report, body: "x".repeat(70_000) }, []);
     expect(body.length).toBeLessThanOrEqual(65_536);
