@@ -126,6 +126,12 @@ export async function startBot(
     }
   });
 
+  // An "error" event with no listener crashes the process. discord.js
+  // reconnects on its own, so logging is enough.
+  client.on(Events.Error, (error) => {
+    console.error("Discord client error", error);
+  });
+
   client.once(Events.ClientReady, (ready) => {
     console.info(`Logged in as ${ready.user.tag}; watching ${forums.size} forum(s)`);
   });
