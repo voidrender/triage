@@ -35,7 +35,7 @@ At startup the bot checks that GitHub accepts the app's credentials and that the
 
 Create a [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new) with access to each target repo and the **Issues: Read and write** permission, and set `GITHUB_TOKEN`.
 
-Either way, any labels you configure have to exist in the repo already.
+Either way, create the labels you configure in the repo first. GitHub creates a missing label when the caller can push to the repo and leaves it off otherwise, so the bot warns at startup about any configured label the repo doesn't have. If GitHub rejects an issue because of its labels, the bot files it without them.
 
 ## Configuration
 

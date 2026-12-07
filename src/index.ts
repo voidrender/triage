@@ -1,3 +1,4 @@
+import { warnAboutMissingLabels } from "./check-labels.js";
 import { resolveConfig } from "./config.js";
 import { readCredentials } from "./credentials.js";
 import { startBot } from "./discord.js";
@@ -10,6 +11,7 @@ async function main() {
     credentials.github,
     config.forums.map((forum) => forum.repo),
   );
+  await warnAboutMissingLabels(tracker, config.forums, console);
   return startBot(config, { discordToken: credentials.discordToken, tracker });
 }
 

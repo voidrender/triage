@@ -26,6 +26,7 @@ function fakeTracker(name: string): IssueTracker {
     findByMarker: vi.fn(async () => null),
     searchRelated: vi.fn(async () => []),
     create: vi.fn(async () => ({ number: 1, title: name, url: `https://example.com/${name}` })),
+    listLabels: vi.fn(async () => [name]),
   };
 }
 
@@ -47,6 +48,7 @@ describe("createInstallationTracker", () => {
     expect(trackers.get(1)!.findByMarker).toHaveBeenCalledWith("a/one", "9");
     await tracker.searchRelated("b/two", ["x"], 3);
     expect(trackers.get(2)!.searchRelated).toHaveBeenCalledWith("b/two", ["x"], 3);
+    expect(await tracker.listLabels("a/one")).toEqual(["first"]);
   });
 
   it("reuses one tracker for repos that share an installation", async () => {

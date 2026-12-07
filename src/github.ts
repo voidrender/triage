@@ -8,6 +8,7 @@ export interface IssueTracker {
     repo: string,
     input: { title: string; body: string; labels: string[] },
   ): Promise<RelatedIssue>;
+  listLabels(repo: string): Promise<string[]>;
 }
 
 type IssueData = { number: number; title: string; html_url: string };
@@ -32,6 +33,12 @@ export type GitHubApi = {
         body: string;
         labels: string[];
       }): Promise<{ data: IssueData }>;
+      listLabelsForRepo(params: {
+        owner: string;
+        repo: string;
+        per_page: number;
+        page: number;
+      }): Promise<{ data: Array<{ name: string }> }>;
     };
   };
 };
@@ -64,6 +71,22 @@ export function createGitHubTracker(api: GitHubApi): IssueTracker {
       const [owner = "", name = ""] = repo.split("/");
       const { data } = await api.rest.issues.create({ owner, repo: name, ...input });
       return toRelated(data);
+    },
+
+    async listLabels(repo) {
+      const [owner = "", name = ""] = repo.split("/");
+      const perPage = 100;
+      const names: string[] = [];
+      for (let page = 1; ; page++) {
+        const { data } = await api.rest.issues.listLabelsForRepo({
+          owner,
+          repo: name,
+          per_page: perPage,
+          page,
+        });
+        names.push(...data.map((label) => label.name));
+        if (data.length < perPage) return names;
+      }
     },
   };
 }
