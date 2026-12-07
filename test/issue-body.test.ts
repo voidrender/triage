@@ -87,6 +87,22 @@ describe("buildIssueBody", () => {
     );
   });
 
+  it("leaves @ signs inside code alone", () => {
+    const body = buildIssueBody(
+      { ...report, body: "Run `npm i @types/node`:\n```\n@decorator\n```\nthanks @bob" },
+      [],
+    );
+    expect(body).toContain("`npm i @types/node`");
+    expect(body).toContain("```\n@decorator\n```");
+    expect(body).toContain("thanks @​bob");
+  });
+
+  it("treats an unclosed code fence as code to the end", () => {
+    const body = buildIssueBody({ ...report, body: "@ann said\n```\n@decorator" }, []);
+    expect(body).toContain("@​ann said");
+    expect(body).toContain("```\n@decorator");
+  });
+
   it("truncates oversized reports to fit GitHub's limit", () => {
     const body = buildIssueBody({ ...report, body: "x".repeat(70_000) }, []);
     expect(body.length).toBeLessThanOrEqual(65_536);
