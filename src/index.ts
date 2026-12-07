@@ -1,15 +1,19 @@
 import { resolveConfig } from "./config.js";
+import { readCredentials, type Credentials } from "./credentials.js";
 import { startBot } from "./discord.js";
+import { createOctokitTracker } from "./github.js";
 
-const discordToken = process.env.DISCORD_TOKEN;
-const githubToken = process.env.GITHUB_TOKEN;
-if (!discordToken || !githubToken) {
-  console.error("Set DISCORD_TOKEN and GITHUB_TOKEN before starting the bot.");
+let credentials: Credentials;
+try {
+  credentials = readCredentials(process.env);
+} catch (error) {
+  console.error((error as Error).message);
   process.exit(1);
 }
 
 const config = await resolveConfig(process.env);
-const client = await startBot(config, { discordToken, githubToken });
+const tracker = createOctokitTracker(credentials.github.token);
+const client = await startBot(config, { discordToken: credentials.discordToken, tracker });
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, () => {

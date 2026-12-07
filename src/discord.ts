@@ -7,7 +7,7 @@ import {
   type AnyThreadChannel,
 } from "discord.js";
 import type { Config, ForumConfig } from "./config.js";
-import { createOctokitTracker } from "./github.js";
+import type { IssueTracker } from "./github.js";
 import { createReportHandler } from "./handle-report.js";
 import type { Report } from "./report.js";
 
@@ -76,13 +76,13 @@ function tagNamesFor(thread: AnyThreadChannel): string[] {
  */
 export async function startBot(
   config: Config,
-  env: { discordToken: string; githubToken: string },
+  deps: { discordToken: string; tracker: IssueTracker },
 ): Promise<Client> {
   const forums = new Map<string, ForumConfig>(
     config.forums.map((forum) => [forum.channelId, forum]),
   );
   const handleReport = createReportHandler({
-    tracker: createOctokitTracker(env.githubToken),
+    tracker: deps.tracker,
     relatedLimit: config.relatedIssues.limit,
     log: console,
   });
@@ -128,6 +128,6 @@ export async function startBot(
     console.info(`Logged in as ${ready.user.tag}; watching ${forums.size} forum(s)`);
   });
 
-  await client.login(env.discordToken);
+  await client.login(deps.discordToken);
   return client;
 }
