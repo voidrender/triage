@@ -31,12 +31,15 @@ function outsideCode(text: string, escape: (prose: string) => string): string {
 
 /**
  * Makes Discord text safe to drop into an issue body. A zero-width space
- * after `@` keeps GitHub from treating it as a mention. Email addresses
- * are left alone.
+ * after `@` keeps GitHub from treating it as a mention, and one after `#`
+ * keeps `#123` from linking an unrelated issue. Email addresses and HTML
+ * entities like `&#35;` are left alone.
  */
-function escapeMentions(text: string): string {
+function escapeText(text: string): string {
   return outsideCode(text, (prose) =>
-    prose.replace(/(^|[^\w])@(?=[\w-])/g, `$1@${ZERO_WIDTH_SPACE}`),
+    prose
+      .replace(/(^|[^\w])@(?=[\w-])/g, `$1@${ZERO_WIDTH_SPACE}`)
+      .replace(/(^|[^\w&])#(?=\d)/g, `$1#${ZERO_WIDTH_SPACE}`),
   );
 }
 
@@ -45,7 +48,7 @@ function escapeMentions(text: string): string {
  * when needed so the whole body fits GitHub's length limit.
  */
 export function buildIssueBody(report: Report, related: RelatedIssue[]): string {
-  const header = `Reported by **${escapeMentions(report.authorName)}** (Discord ID ${report.authorId}) · [View thread](${report.threadUrl})`;
+  const header = `Reported by **${escapeText(report.authorName)}** (Discord ID ${report.authorId}) · [View thread](${report.threadUrl})`;
 
   const sections: string[] = [];
   if (report.attachments.length > 0) {
@@ -57,7 +60,7 @@ export function buildIssueBody(report: Report, related: RelatedIssue[]): string 
     sections.push(`### Attachments\n\n${lines.join("\n")}`);
   }
   if (related.length > 0) {
-    const lines = related.map((issue) => `- #${issue.number} ${escapeMentions(issue.title)}`);
+    const lines = related.map((issue) => `- #${issue.number} ${escapeText(issue.title)}`);
     sections.push(`### Possibly related\n\n${lines.join("\n")}`);
   }
 
@@ -65,7 +68,7 @@ export function buildIssueBody(report: Report, related: RelatedIssue[]): string 
   const assemble = (text: string) =>
     [header, `### Report\n\n${text}`, ...sections, marker].join("\n\n");
 
-  const text = report.body.trim() === "" ? "_No text provided._" : escapeMentions(report.body);
+  const text = report.body.trim() === "" ? "_No text provided._" : escapeText(report.body);
   const full = assemble(text);
   if (full.length <= MAX_BODY_LENGTH) return full;
 
