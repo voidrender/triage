@@ -1,11 +1,5 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import {
-  ChannelType,
-  Client,
-  Events,
-  GatewayIntentBits,
-  type AnyThreadChannel,
-} from "discord.js";
+import { Client, Events, GatewayIntentBits } from "discord.js";
 import type { Config, ForumConfig } from "./config.js";
 import type { IssueTracker } from "./github.js";
 import { createReportHandler } from "./handle-report.js";
@@ -63,12 +57,20 @@ export function toReport(
   };
 }
 
-function tagNamesFor(thread: AnyThreadChannel): string[] {
+/**
+ * Names the tags applied to a thread. Forum and media channels both have
+ * tags. Other parents have none, so their threads get an empty list.
+ */
+export function tagNamesFor(thread: {
+  appliedTags: readonly string[];
+  parent: object | null;
+}): string[] {
   const parent = thread.parent;
-  if (parent?.type !== ChannelType.GuildForum) return [];
-  return thread.appliedTags.flatMap(
-    (id) => parent.availableTags.find((tag) => tag.id === id)?.name ?? [],
-  );
+  const available =
+    parent && "availableTags" in parent
+      ? (parent.availableTags as readonly { id: string; name: string }[])
+      : [];
+  return thread.appliedTags.flatMap((id) => available.find((tag) => tag.id === id)?.name ?? []);
 }
 
 /**
