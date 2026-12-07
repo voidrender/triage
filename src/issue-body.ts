@@ -47,6 +47,22 @@ function escapeText(text: string): string {
 }
 
 /**
+ * Escapes a file name for use as link text, where a bare `[` or `]`
+ * would end the text early.
+ */
+function linkText(name: string): string {
+  return escapeText(name).replace(/[\\[\]]/g, "\\$&");
+}
+
+/**
+ * Percent-encodes the characters that would end a Markdown link's URL
+ * early. Servers read the encoded form the same way.
+ */
+function linkUrl(url: string): string {
+  return url.replace(/[ ()<>]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`);
+}
+
+/**
  * Adds a closing fence when the text opens a code block it never closes,
  * so the sections after the report don't render as code.
  */
@@ -64,11 +80,10 @@ export function buildIssueBody(report: Report, related: RelatedIssue[]): string 
 
   const sections: string[] = [];
   if (report.attachments.length > 0) {
-    const lines = report.attachments.map((file) =>
-      file.contentType?.startsWith("image/")
-        ? `![${file.name}](${file.url})`
-        : `- [${file.name}](${file.url})`,
-    );
+    const lines = report.attachments.map((file) => {
+      const link = `[${linkText(file.name)}](${linkUrl(file.url)})`;
+      return file.contentType?.startsWith("image/") ? `!${link}` : `- ${link}`;
+    });
     sections.push(`### Attachments\n\n${lines.join("\n")}`);
   }
   if (related.length > 0) {

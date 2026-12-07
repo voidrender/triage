@@ -50,6 +50,21 @@ describe("buildIssueBody", () => {
     expect(body).toContain("- [dump](https://cdn/dump)");
   });
 
+  it("keeps attachment links intact when names have brackets or parentheses", () => {
+    const body = buildIssueBody(
+      {
+        ...report,
+        attachments: [
+          { name: "shot [1].png", url: "https://cdn/shot_(1).png", contentType: "image/png" },
+          { name: "log).txt", url: "https://cdn/my log.txt", contentType: "text/plain" },
+        ],
+      },
+      [],
+    );
+    expect(body).toContain("![shot \\[1\\].png](https://cdn/shot_%281%29.png)");
+    expect(body).toContain("- [log).txt](https://cdn/my%20log.txt)");
+  });
+
   it("omits the attachments section when there are none", () => {
     expect(buildIssueBody(report, [])).not.toContain("### Attachments");
   });
