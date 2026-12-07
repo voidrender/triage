@@ -51,12 +51,27 @@ export function createReportHandler(deps: Deps) {
     return [...new Set([...forum.labels, ...mapped])];
   }
 
+  /**
+   * Creates the issue. GitHub answers a label it won't apply with a
+   * validation error, so on one of those the issue is filed again without
+   * labels. A report filed without labels beats a report not filed.
+   */
+  async function createIssue(repo: string, input: Parameters<IssueTracker["create"]>[1]) {
+    try {
+      return await tracker.create(repo, input);
+    } catch (error) {
+      if ((error as { status?: unknown }).status !== 422 || input.labels.length === 0) throw error;
+      log.warn(`GitHub rejected the issue for ${repo}; filing it without labels`, error);
+      return tracker.create(repo, { ...input, labels: [] });
+    }
+  }
+
   async function file(report: Report, forum: ForumConfig): Promise<HandleResult> {
     const existing = await findExisting(report, forum);
     if (existing) return { status: "duplicate", issue: existing };
 
     const related = await findRelated(report, forum);
-    const issue = await tracker.create(forum.repo, {
+    const issue = await createIssue(forum.repo, {
       title: report.title,
       body: buildIssueBody(report, related),
       labels: labelsFor(report, forum),

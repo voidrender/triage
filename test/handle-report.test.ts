@@ -129,6 +129,29 @@ describe("createReportHandler", () => {
   });
 });
 
+describe("createReportHandler when GitHub rejects the issue", () => {
+  it("files it again without labels after a validation error", async () => {
+    const rejected = Object.assign(new Error("Validation Failed"), { status: 422 });
+    const create = vi
+      .fn<IssueTracker["create"]>()
+      .mockRejectedValueOnce(rejected)
+      .mockResolvedValueOnce(created);
+    const result = await handlerWith(fakeTracker({ create }))(report, forum);
+    expect(result.status).toBe("created");
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(create.mock.calls[1]?.[1].labels).toEqual([]);
+    expect(log.warn).toHaveBeenCalledWith(expect.stringContaining("without labels"), rejected);
+  });
+
+  it("doesn't retry other failures", async () => {
+    const create = vi.fn<IssueTracker["create"]>(async () =>
+      Promise.reject(Object.assign(new Error("Server Error"), { status: 500 })),
+    );
+    await expect(handlerWith(fakeTracker({ create }))(report, forum)).rejects.toThrow("Server Error");
+    expect(create).toHaveBeenCalledOnce();
+  });
+});
+
 describe("createReportHandler when the duplicate check fails", () => {
   it("files the issue anyway and warns", async () => {
     const tracker = fakeTracker({ findByMarker: vi.fn(async () => Promise.reject(new Error("503"))) });
