@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createGitHubTracker, type GitHubApi } from "../src/github.js";
 
 type Call = { method: string; params: Record<string, unknown> };
@@ -20,6 +20,7 @@ function fakeApi(searchItems: Array<{ number: number; title: string; html_url: s
             data: { number: 9, title: params.title, html_url: "https://github.com/o/r/issues/9" },
           };
         },
+        listLabelsForRepo: async () => ({ data: [] }),
       },
     },
   };
@@ -63,6 +64,23 @@ describe("searchRelated", () => {
     const { api, calls } = fakeApi([hit]);
     expect(await createGitHubTracker(api).searchRelated("o/r", ["crash"], 0)).toEqual([]);
     expect(calls).toHaveLength(0);
+  });
+});
+
+describe("listLabels", () => {
+  it("collects label names across pages", async () => {
+    const pages = [Array.from({ length: 100 }, (_, i) => ({ name: `l${i}` })), [{ name: "last" }]];
+    const listLabelsForRepo = vi.fn(async (params: { page?: number }) => ({
+      data: pages[(params.page ?? 1) - 1] ?? [],
+    }));
+    const { api } = fakeApi();
+    const names = await createGitHubTracker({
+      rest: { ...api.rest, issues: { ...api.rest.issues, listLabelsForRepo } },
+    }).listLabels("o/r");
+    expect(names).toHaveLength(101);
+    expect(names.at(-1)).toBe("last");
+    expect(listLabelsForRepo).toHaveBeenCalledWith({ owner: "o", repo: "r", per_page: 100, page: 1 });
+    expect(listLabelsForRepo).toHaveBeenCalledTimes(2);
   });
 });
 

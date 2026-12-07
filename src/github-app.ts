@@ -93,6 +93,7 @@ export async function createInstallationTracker(
     searchRelated: async (repo, keywords, limit) =>
       trackerFor(repo).searchRelated(repo, keywords, limit),
     create: async (repo, input) => trackerFor(repo).create(repo, input),
+    listLabels: async (repo) => trackerFor(repo).listLabels(repo),
   };
 }
 

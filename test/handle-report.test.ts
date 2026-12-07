@@ -36,6 +36,7 @@ function fakeTracker(overrides: Partial<IssueTracker> = {}) {
     findByMarker: vi.fn<IssueTracker["findByMarker"]>(async () => null),
     searchRelated: vi.fn<IssueTracker["searchRelated"]>(async () => related),
     create: vi.fn<IssueTracker["create"]>(async () => created),
+    listLabels: vi.fn<IssueTracker["listLabels"]>(async () => []),
     ...overrides,
   };
   return tracker;
