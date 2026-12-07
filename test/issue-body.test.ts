@@ -118,6 +118,29 @@ describe("buildIssueBody", () => {
     expect(body).toContain("- #4 Like #​9");
   });
 
+  it("escapes HTML comment openers so later sections still render", () => {
+    const body = buildIssueBody(
+      { ...report, body: "before <!-- after, and `<!-- code`" },
+      [{ number: 4, title: "a <!-- b", url: "u" }],
+    );
+    expect(body).toContain("before &lt;!-- after");
+    expect(body).toContain("`<!-- code`");
+    expect(body).toContain("- #4 a &lt;!-- b");
+    expect(body.match(/<!--/g)).toHaveLength(2);
+    expect(body.endsWith(threadMarker("111"))).toBe(true);
+  });
+
+  it("closes an unclosed code fence before the next section", () => {
+    const body = buildIssueBody({ ...report, body: "see\n```\nstack trace" }, []);
+    expect(body).toContain("```\nstack trace\n```\n\n<!-- discord-thread:111 -->");
+  });
+
+  it("closes the fence before the note when truncation cuts into code", () => {
+    const body = buildIssueBody({ ...report, body: "```\n" + "x".repeat(70_000) }, []);
+    expect(body.length).toBeLessThanOrEqual(65_536);
+    expect(body).toContain("x\n```\n\n_Truncated.");
+  });
+
   it("truncates oversized reports to fit GitHub's limit", () => {
     const body = buildIssueBody({ ...report, body: "x".repeat(70_000) }, []);
     expect(body.length).toBeLessThanOrEqual(65_536);
