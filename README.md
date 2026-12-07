@@ -9,7 +9,7 @@ The bot never merges reports. Before filing, it searches the repo for open issue
 - Node 26 or later
 - pnpm
 - A Discord application with a bot user
-- A GitHub token that can create issues in each target repo
+- A GitHub App installed on each target repo, or a GitHub token that can create issues there
 
 ## Discord setup
 
@@ -20,7 +20,22 @@ The bot never merges reports. Before filing, it searches the repo for open issue
 
 ## GitHub setup
 
-Create a [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new) with access to each target repo and the **Issues: Read and write** permission. Any labels you configure have to exist in the repo already.
+The bot can sign in to GitHub as a GitHub App or with a personal access token. With an app, issues are filed by the app's bot user, such as `triage[bot]`. With a token, they're filed by the token's owner.
+
+**GitHub App**
+
+1. Create an app under your account or organization (Settings > Developer settings > GitHub Apps). It needs **Issues: Read and write** under repository permissions. Turn off **Webhook**, because the bot doesn't use it.
+2. Note the **App ID** on the app's page, then generate a private key. GitHub downloads it as a `.pem` file.
+3. Install the app on each repo the bot files to.
+4. Set `GITHUB_APP_ID` and `GITHUB_APP_PRIVATE_KEY`.
+
+At startup the bot checks that GitHub accepts the app's credentials and that the app is installed on every configured repo. It exits with an error if either check fails.
+
+**Personal access token**
+
+Create a [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new) with access to each target repo and the **Issues: Read and write** permission, and set `GITHUB_TOKEN`.
+
+Either way, any labels you configure have to exist in the repo already.
 
 ## Configuration
 
@@ -29,7 +44,9 @@ Secrets come from environment variables:
 | Variable | Purpose |
 |---|---|
 | `DISCORD_TOKEN` | Bot token |
-| `GITHUB_TOKEN` | GitHub token |
+| `GITHUB_APP_ID` | The GitHub App's ID |
+| `GITHUB_APP_PRIVATE_KEY` | The contents of the app's `.pem` file. Newlines can be written as `\n` |
+| `GITHUB_TOKEN` | A GitHub token. Ignored when the app variables are set |
 | `TRIAGE_CONFIG` | Path to the config file. Defaults to `./config.json` |
 | `TRIAGE_CONFIG_JSON` | The config JSON itself. When set, the bot uses it and ignores `TRIAGE_CONFIG` |
 
@@ -82,6 +99,12 @@ pnpm build
 DISCORD_TOKEN=... GITHUB_TOKEN=... pnpm start
 ```
 
+With a GitHub App, pass the key file's contents:
+
+```sh
+DISCORD_TOKEN=... GITHUB_APP_ID=... GITHUB_APP_PRIVATE_KEY="$(cat app.pem)" pnpm start
+```
+
 For development, `pnpm dev` runs the bot from source and restarts it when files change. `pnpm test`, `pnpm typecheck`, and `pnpm lint` run the checks.
 
 ## Docker
@@ -112,8 +135,8 @@ docker run -v "$PWD/config.json:/config.json:ro" -e TRIAGE_CONFIG=/config.json -
 The bot holds an open connection to Discord and accepts no incoming traffic, so it runs as an ECS service on Fargate with no load balancer and no open ports.
 
 1. Use the published image, or push your own build to ECR. If the GHCR package is private, ECS needs a GitHub token with the `read:packages` scope, stored in Secrets Manager and set as the container's repository credentials.
-2. Store `DISCORD_TOKEN` and `GITHUB_TOKEN` in Secrets Manager, and the config JSON in an SSM Parameter Store parameter.
-3. In the task definition, list all three under the container's `secrets`, with `TRIAGE_CONFIG_JSON` as the name for the parameter. The task execution role needs permission to read them.
+2. Store `DISCORD_TOKEN` and the GitHub credentials (`GITHUB_APP_ID` and `GITHUB_APP_PRIVATE_KEY`, or `GITHUB_TOKEN`) in Secrets Manager, and the config JSON in an SSM Parameter Store parameter.
+3. In the task definition, list each of them under the container's `secrets`, with `TRIAGE_CONFIG_JSON` as the name for the parameter. The task execution role needs permission to read them.
 4. Create the service with `desiredCount: 1`, `minimumHealthyPercent: 0`, and `maximumPercent: 100`.
 
 Run exactly one task. Every running copy receives every new post, and the copies don't share their record of handled threads, so two tasks can file the same post twice. The deployment settings above stop the old task before starting the new one. A post made during those few seconds isn't filed.
