@@ -1,22 +1,27 @@
 import { resolveConfig } from "./config.js";
-import { readCredentials, type Credentials } from "./credentials.js";
+import { readCredentials } from "./credentials.js";
 import { startBot } from "./discord.js";
 import { createTracker } from "./github-app.js";
 
-let credentials: Credentials;
-try {
-  credentials = readCredentials(process.env);
-} catch (error) {
-  console.error((error as Error).message);
-  process.exit(1);
+async function main() {
+  const credentials = readCredentials(process.env);
+  const config = await resolveConfig(process.env);
+  const tracker = await createTracker(
+    credentials.github,
+    config.forums.map((forum) => forum.repo),
+  );
+  return startBot(config, { discordToken: credentials.discordToken, tracker });
 }
 
-const config = await resolveConfig(process.env);
-const tracker = await createTracker(
-  credentials.github,
-  config.forums.map((forum) => forum.repo),
-);
-const client = await startBot(config, { discordToken: credentials.discordToken, tracker });
+let client: Awaited<ReturnType<typeof main>>;
+try {
+  client = await main();
+} catch (error) {
+  // Startup problems are configuration problems, so print the message
+  // alone. DEBUG=1 prints the full error with its cause.
+  console.error(process.env.DEBUG ? error : (error as Error).message);
+  process.exit(1);
+}
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, () => {
