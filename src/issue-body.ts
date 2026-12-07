@@ -10,12 +10,34 @@ export function threadMarker(threadId: string): string {
   return `<!-- discord-thread:${threadId} -->`;
 }
 
+const ZERO_WIDTH_SPACE = "​";
+
 /**
- * Inserts a zero-width space after `@` so GitHub doesn't treat
- * Discord text as a mention. Email addresses are left alone.
+ * Matches inline code spans and fenced code blocks. A fence with no
+ * closing line runs to the end of the text, as it does on GitHub.
+ */
+const CODE = /(```[\s\S]*?(?:```|$)|`[^`\n]+`)/g;
+
+/**
+ * Applies `escape` to the parts of the text outside code. GitHub renders
+ * code literally, so text inside it needs no escaping.
+ */
+function outsideCode(text: string, escape: (prose: string) => string): string {
+  return text
+    .split(CODE)
+    .map((part, index) => (index % 2 === 1 ? part : escape(part)))
+    .join("");
+}
+
+/**
+ * Makes Discord text safe to drop into an issue body. A zero-width space
+ * after `@` keeps GitHub from treating it as a mention. Email addresses
+ * are left alone.
  */
 function escapeMentions(text: string): string {
-  return text.replace(/(^|[^\w])@(?=[\w-])/g, "$1@​");
+  return outsideCode(text, (prose) =>
+    prose.replace(/(^|[^\w])@(?=[\w-])/g, `$1@${ZERO_WIDTH_SPACE}`),
+  );
 }
 
 /**
