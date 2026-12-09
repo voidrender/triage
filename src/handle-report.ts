@@ -3,15 +3,22 @@ import type { IssueTracker } from "./github.js";
 import { buildIssueBody } from "./issue-body.js";
 import { extractKeywords } from "./keywords.js";
 import type { RelatedIssue, Report } from "./report.js";
+import { rankRelated } from "./similarity.js";
 import { renderTemplate } from "./template.js";
 
 export type HandleResult =
   | { status: "created"; issue: RelatedIssue; reply: string | null }
   | { status: "duplicate"; issue: RelatedIssue | null };
 
+/**
+ * How many open issues to fetch from GitHub search before scoring them.
+ * Search matches any keyword, so most of these get dropped.
+ */
+const CANDIDATE_POOL = 30;
+
 type Deps = {
   tracker: IssueTracker;
-  relatedLimit: number;
+  relatedIssues: { limit: number; minSimilarity: number };
   log: Pick<Console, "info" | "warn" | "error">;
 };
 
@@ -23,7 +30,7 @@ type Deps = {
  * also remembers every thread it has seen for the life of the process.
  */
 export function createReportHandler(deps: Deps) {
-  const { tracker, relatedLimit, log } = deps;
+  const { tracker, relatedIssues, log } = deps;
   const seen = new Map<string, Promise<RelatedIssue | null>>();
 
   async function findExisting(report: Report, forum: ForumConfig) {
@@ -37,9 +44,10 @@ export function createReportHandler(deps: Deps) {
 
   async function findRelated(report: Report, forum: ForumConfig) {
     const keywords = extractKeywords(report.title);
-    if (keywords.length === 0) return [];
+    if (keywords.length === 0 || relatedIssues.limit === 0) return [];
     try {
-      return await tracker.searchRelated(forum.repo, keywords, relatedLimit);
+      const candidates = await tracker.searchRelated(forum.repo, keywords, CANDIDATE_POOL);
+      return rankRelated(report.title, candidates, relatedIssues);
     } catch (error) {
       log.warn(`Related issue search failed for thread ${report.threadId}`, error);
       return [];

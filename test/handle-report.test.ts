@@ -30,11 +30,12 @@ const created: RelatedIssue = {
   url: "https://github.com/o/r/issues/9",
 };
 const related: RelatedIssue[] = [{ number: 3, title: "Editor crash", url: "u3" }];
+const unrelated: RelatedIssue = { number: 8, title: "Crash opening a character sheet", url: "u8" };
 
 function fakeTracker(overrides: Partial<IssueTracker> = {}) {
   const tracker = {
     findByMarker: vi.fn<IssueTracker["findByMarker"]>(async () => null),
-    searchRelated: vi.fn<IssueTracker["searchRelated"]>(async () => related),
+    searchRelated: vi.fn<IssueTracker["searchRelated"]>(async () => [unrelated, ...related]),
     create: vi.fn<IssueTracker["create"]>(async () => created),
     listLabels: vi.fn<IssueTracker["listLabels"]>(async () => []),
     ...overrides,
@@ -44,8 +45,8 @@ function fakeTracker(overrides: Partial<IssueTracker> = {}) {
 
 const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 
-function handlerWith(tracker: IssueTracker) {
-  return createReportHandler({ tracker, relatedLimit: 5, log });
+function handlerWith(tracker: IssueTracker, relatedIssues = { limit: 5, minSimilarity: 0.4 }) {
+  return createReportHandler({ tracker, relatedIssues, log });
 }
 
 describe("createReportHandler", () => {
@@ -60,10 +61,30 @@ describe("createReportHandler", () => {
     expect(result).toMatchObject({ status: "created", issue: created });
   });
 
-  it("searches related issues with title keywords and the limit", async () => {
+  it("searches a wider pool of candidates with the title keywords", async () => {
     const tracker = fakeTracker();
     await handlerWith(tracker)(report, forum);
-    expect(tracker.searchRelated).toHaveBeenCalledWith("o/r", ["map", "editor", "crashes"], 5);
+    expect(tracker.searchRelated).toHaveBeenCalledWith("o/r", ["map", "editor", "crashes"], 30);
+  });
+
+  it("lists only candidates that meet the similarity threshold", async () => {
+    const tracker = fakeTracker();
+    await handlerWith(tracker)(report, forum);
+    const body = vi.mocked(tracker.create).mock.calls[0]?.[1].body ?? "";
+    expect(body).toContain("#3 Editor crash");
+    expect(body).not.toContain("#8");
+  });
+
+  it("omits the related section when no candidate is close enough", async () => {
+    const tracker = fakeTracker({ searchRelated: vi.fn(async () => [unrelated]) });
+    await handlerWith(tracker)(report, forum);
+    expect(vi.mocked(tracker.create).mock.calls[0]?.[1].body).not.toContain("### Possibly related");
+  });
+
+  it("skips the related search when the limit is zero", async () => {
+    const tracker = fakeTracker();
+    await handlerWith(tracker, { limit: 0, minSimilarity: 0.4 })(report, forum);
+    expect(tracker.searchRelated).not.toHaveBeenCalled();
   });
 
   it("skips filing when the marker already exists", async () => {
