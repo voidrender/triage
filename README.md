@@ -2,7 +2,7 @@
 
 A Discord bot that turns forum posts into GitHub issues. Each new post in a watched forum or media channel becomes one issue. The issue holds the post's title, text, author, attachments, and a link back to the thread.
 
-The bot never merges reports. Before filing, it searches the repo for open issues with similar titles and lists them under "Possibly related" so whoever triages can close duplicates. It can also reply in the thread to tell the reporter where their report went.
+The bot never merges reports. Before filing, it searches the repo for open issues with similar titles and lists the close matches under "Possibly related" so whoever triages can close duplicates. When nothing is close enough, the section is left out. It can also reply in the thread to tell the reporter where their report went.
 
 ## Requirements
 
@@ -74,7 +74,7 @@ Everything else lives in the config. Locally, copy `config.example.json` to `con
       }
     }
   ],
-  "relatedIssues": { "limit": 5 }
+  "relatedIssues": { "limit": 5, "minSimilarity": 0.4 }
 }
 ```
 
@@ -87,7 +87,8 @@ Everything else lives in the config. Locally, copy `config.example.json` to `con
 | `forums[].tagLabels` | `{}` | Maps the channel's tag names to GitHub labels |
 | `forums[].reply.enabled` | `false` | Whether to reply in the thread |
 | `forums[].reply.message` | | The reply text. Required when replies are on |
-| `relatedIssues.limit` | `5` | How many related issues to list. `0` turns the search off |
+| `relatedIssues.limit` | `5` | The most related issues to list. `0` turns the search off |
+| `relatedIssues.minSimilarity` | `0.4` | How alike two titles must be, from `0` to `1`, before an issue is listed. The score is the share of keywords the titles have in common, counting word forms like "crash" and "crashes" as one. Raise it if unrelated issues show up; lower it if real duplicates are missed |
 
 The reply message can use these placeholders:
 

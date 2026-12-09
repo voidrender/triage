@@ -85,7 +85,7 @@ export async function startBot(
   );
   const handleReport = createReportHandler({
     tracker: deps.tracker,
-    relatedLimit: config.relatedIssues.limit,
+    relatedIssues: config.relatedIssues,
     log: console,
   });
 

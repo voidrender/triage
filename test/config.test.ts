@@ -15,7 +15,7 @@ const full = {
       reply: { enabled: true, message: "Filed as {issueUrl}" },
     },
   ],
-  relatedIssues: { limit: 3 },
+  relatedIssues: { limit: 3, minSimilarity: 0.5 },
 };
 
 describe("parseConfig", () => {
@@ -35,7 +35,26 @@ describe("parseConfig", () => {
       tagLabels: {},
       reply: { enabled: false, message: "" },
     });
-    expect(config.relatedIssues).toEqual({ limit: 5 });
+    expect(config.relatedIssues).toEqual({ limit: 5, minSimilarity: 0.4 });
+  });
+
+  it("fills in the similarity threshold when only the limit is set", () => {
+    const config = parseConfig({
+      guildId: "1",
+      forums: [{ channelId: "2", repo: "owner/name" }],
+      relatedIssues: { limit: 3 },
+    });
+    expect(config.relatedIssues).toEqual({ limit: 3, minSimilarity: 0.4 });
+  });
+
+  it("rejects a similarity threshold outside 0 to 1", () => {
+    expect(() =>
+      parseConfig({
+        guildId: "1",
+        forums: [{ channelId: "2", repo: "owner/name" }],
+        relatedIssues: { minSimilarity: 1.5 },
+      }),
+    ).toThrow(/minSimilarity/);
   });
 
   it("rejects repo without owner/name", () => {

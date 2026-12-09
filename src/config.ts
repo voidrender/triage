@@ -23,8 +23,11 @@ const configSchema = z.object({
   guildId: z.string().min(1),
   forums: z.array(forumSchema).min(1, "forums must list at least one forum channel"),
   relatedIssues: z
-    .object({ limit: z.number().int().min(0).max(20).default(5) })
-    .default({ limit: 5 }),
+    .object({
+      limit: z.number().int().min(0).max(20).default(5),
+      minSimilarity: z.number().min(0).max(1).default(0.4),
+    })
+    .default({ limit: 5, minSimilarity: 0.4 }),
 });
 
 export type Config = z.infer<typeof configSchema>;

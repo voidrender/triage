@@ -12,5 +12,5 @@
       }
     }
   ],
-  "relatedIssues": { "limit": 5 }
+  "relatedIssues": { "limit": 5, "minSimilarity": 0.4 }
 }
